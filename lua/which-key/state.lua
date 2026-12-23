@@ -1,7 +1,7 @@
-local Buf = require("which-key.buf")
-local Config = require("which-key.config")
-local Triggers = require("which-key.triggers")
-local Util = require("which-key.util")
+local Buf = require('which-key.buf')
+local Config = require('which-key.config')
+local Triggers = require('which-key.triggers')
+local Util = require('which-key.util')
 
 local uv = vim.uv or vim.loop
 
@@ -22,40 +22,40 @@ M.redraw_timer = uv.new_timer()
 
 ---@return boolean safe, string? reason
 function M.safe(mode_change)
-  local old, _new = unpack(vim.split(mode_change, ":", { plain = true }))
-  if old == "c" then
-    return false, "command-mode"
+  local old, _new = unpack(vim.split(mode_change, ':', { plain = true }))
+  if old == 'c' then
+    return false, 'command-mode'
   elseif Util.in_macro() then
-    return false, "macro"
-  elseif mode_change:lower() == "v:v" then
-    return false, "visual-block"
+    return false, 'macro'
+  elseif mode_change:lower() == 'v:v' then
+    return false, 'visual-block'
   end
   local pending = vim.fn.getcharstr(1)
-  if pending ~= "" then
-    return false, "pending " .. ("%q"):format(vim.fn.strtrans(pending))
+  if pending ~= '' then
+    return false, 'pending ' .. ('%q'):format(vim.fn.strtrans(pending))
   end
   return true
 end
 
 function M.setup()
-  local group = vim.api.nvim_create_augroup("wk", { clear = true })
+  local group = vim.api.nvim_create_augroup('wk', { clear = true })
 
   if Config.debug then
     vim.on_key(function(_raw, key)
       if key and #key > 0 then
         key = vim.fn.keytrans(key)
-        if not key:find("ScrollWheel") and not key:find("Mouse") then
-          Util.debug("on_key", key)
+        if not key:find('ScrollWheel') and not key:find('Mouse') then
+          Util.debug('on_key', key)
         end
       end
     end)
   end
 
-  vim.api.nvim_create_autocmd({ "RecordingEnter", "RecordingLeave" }, {
+  vim.api.nvim_create_autocmd({ 'RecordingEnter', 'RecordingLeave' }, {
     group = group,
     callback = function(ev)
       Util.debug(ev.event)
-      if ev.event == "RecordingEnter" then
+      if ev.event == 'RecordingEnter' then
         Buf.clear({ buf = ev.buf })
         M.stop()
       end
@@ -63,14 +63,14 @@ function M.setup()
   })
 
   local hide = uv.new_timer()
-  vim.api.nvim_create_autocmd({ "FocusLost", "FocusGained" }, {
+  vim.api.nvim_create_autocmd({ 'FocusLost', 'FocusGained' }, {
     group = group,
     callback = function(ev)
-      if ev.event == "FocusGained" then
+      if ev.event == 'FocusGained' then
         hide:stop()
       elseif M.state then
         hide:start(5000, 0, function()
-          vim.api.nvim_input("<esc>")
+          vim.api.nvim_input('<esc>')
         end)
       end
     end,
@@ -80,7 +80,7 @@ function M.setup()
     local mode = vim.api.nvim_get_mode().mode
     local mode_keys = Util.keys(mode)
     local ctx = {
-      operator = mode:find("o") and vim.v.operator or nil,
+      operator = mode:find('o') and vim.v.operator or nil,
       mode = mode_keys[1],
     }
     return Config.defer(ctx)
@@ -88,20 +88,20 @@ function M.setup()
 
   local cooldown = Util.cooldown()
   -- this prevents restarting which-key in the same tick
-  vim.api.nvim_create_autocmd("ModeChanged", {
+  vim.api.nvim_create_autocmd('ModeChanged', {
     group = group,
     callback = function(ev)
-      Util.trace("ModeChanged(" .. ev.match .. ")")
+      Util.trace('ModeChanged(' .. ev.match .. ')')
       local mode = Buf.get()
 
       if cooldown() then
-        Util.debug("cooldown")
+        Util.debug('cooldown')
         Util.trace()
         return
       end
 
       local safe, reason = M.safe(ev.match)
-      Util.debug(safe and "Safe(true)" or ("Unsafe(" .. reason .. ")"))
+      Util.debug(safe and 'Safe(true)' or ('Unsafe(' .. reason .. ')'))
       if not safe then
         if mode then
           Triggers.suspend(mode)
@@ -114,37 +114,37 @@ function M.setup()
         if Config.triggers.modes[mode.mode] and not M.state then
           M.start({ defer = defer() })
         end
-      elseif not ev.match:find("c") then
+      elseif not ev.match:find('c') then
         M.stop()
       end
       Util.trace()
     end,
   })
 
-  vim.api.nvim_create_autocmd({ "LspAttach", "LspDetach" }, {
+  vim.api.nvim_create_autocmd({ 'LspAttach', 'LspDetach' }, {
     group = group,
     callback = function(ev)
-      Util.trace(ev.event .. "(" .. ev.buf .. ")")
+      Util.trace(ev.event .. '(' .. ev.buf .. ')')
       Buf.clear({ buf = ev.buf })
       Util.trace()
     end,
   })
 
-  vim.api.nvim_create_autocmd({ "BufReadPost", "BufNew" }, {
+  vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNew' }, {
     group = group,
     callback = function(ev)
-      Util.trace(ev.event .. "(" .. ev.buf .. ")")
+      Util.trace(ev.event .. '(' .. ev.buf .. ')')
       Buf.clear({ buf = ev.buf })
       Util.trace()
     end,
   })
 
   local current_buf = vim.api.nvim_get_current_buf()
-  vim.api.nvim_create_autocmd({ "BufEnter" }, {
+  vim.api.nvim_create_autocmd({ 'BufEnter' }, {
     group = group,
     callback = function(ev)
       current_buf = ev.buf ---@type number
-      Util.trace(ev.event .. "(" .. ev.buf .. ")")
+      Util.trace(ev.event .. '(' .. ev.buf .. ')')
       Buf.get()
       Util.trace()
     end,
@@ -168,11 +168,11 @@ function M.stop()
   if M.state == nil then
     return
   end
-  Util.debug("state:stop")
+  Util.debug('state:stop')
   M.state = nil
   vim.schedule(function()
     if not M.state then
-      require("which-key.view").hide()
+      require('which-key.view').hide()
     end
   end)
 end
@@ -181,7 +181,7 @@ end
 ---@param key? string
 ---@return wk.Node? node
 function M.check(state, key)
-  local View = require("which-key.view")
+  local View = require('which-key.view')
   local node = key == nil and state.node or (key and state.node:find(key, { expand = true }))
 
   local delta = uv.hrtime() / 1e6 - state.started
@@ -194,15 +194,15 @@ function M.check(state, key)
     local is_nowait = node.keymap and (node.keymap.nowait == 1 or not timedout)
     local is_action = node.action ~= nil
     if has_children and not is_nowait and not is_action then
-      Util.debug("continue", node.keys, tostring(state.mode), node.plugin)
+      Util.debug('continue', node.keys, tostring(state.mode), node.plugin)
       return node
     end
-  elseif key == "<Esc>" then
+  elseif key == '<Esc>' then
     if state.mode:xo() then
       Util.exit() -- cancel and exit if in xo mode
     end
     return
-  elseif key == "<BS>" then
+  elseif key == '<BS>' then
     return state.node.parent or state.mode.tree.root
   elseif View.valid() and key == Config.keys.scroll_down then
     View.scroll(false)
@@ -225,18 +225,24 @@ function M.execute(state, key, node)
     return node.action()
   end
 
-  local keystr = node and node.keys or (state.node.keys .. (key or ""))
+  local keystr = node and node.keys or (state.node.keys .. (key or ''))
   if not state.mode:xo() then
-    if vim.v.count > 0 and state.mode.mode ~= "i" and state.mode.mode ~= "c" then
+    if vim.v.count > 0 and state.mode.mode ~= 'i' and state.mode.mode ~= 'c' then
       keystr = vim.v.count .. keystr
     end
-    if vim.v.register ~= Util.reg() and state.mode.mode ~= "i" and state.mode.mode ~= "c" then
+    if vim.v.register ~= Util.reg() and state.mode.mode ~= 'i' and state.mode.mode ~= 'c' then
       keystr = '"' .. vim.v.register .. keystr
     end
+
+    local curr_mode = vim.api.nvim_get_mode().mode
+
+    if curr_mode:find('ni[IRV]') ~= nil then
+      keystr = '<C-O>' .. keystr
+    end
   end
-  Util.debug("feedkeys", tostring(state.mode), keystr)
+  Util.debug('feedkeys', tostring(state.mode), keystr)
   local feed = vim.api.nvim_replace_termcodes(keystr, true, true, true)
-  vim.api.nvim_feedkeys(feed, "mit", false)
+  vim.api.nvim_feedkeys(feed, 'mit', false)
 end
 
 function M.getchar()
@@ -258,29 +264,29 @@ function M.step(state)
     end)
   )
   vim.schedule(function() end)
-  Util.debug("getchar")
+  Util.debug('getchar')
   local ok, char = M.getchar()
   if not ok then
-    Util.debug("nok", char)
+    Util.debug('nok', char)
     return nil, true
   end
   local key = vim.fn.keytrans(char)
-  Util.debug("got", key)
+  Util.debug('got', key)
 
   local node = M.check(state, key)
   if node == state.node then
     return M.step(state) -- same node, so try again (scrolling)
   end
-  return node, key == "<Esc>"
+  return node, key == '<Esc>'
 end
 
 ---@param opts? wk.Filter
 function M.start(opts)
-  Util.trace("State(start)", function()
+  Util.trace('State(start)', function()
     local mode = opts and opts.mode or Util.mapmode()
     local buf = opts and opts.buf or 0
-    local keys = opts and opts.keys or ""
-    return { "Mode(" .. mode .. ":" .. buf .. ") Node(" .. keys .. ")", opts }
+    local keys = opts and opts.keys or ''
+    return { 'Mode(' .. mode .. ':' .. buf .. ') Node(' .. keys .. ')', opts }
   end)
 
   opts = opts or {}
@@ -288,13 +294,13 @@ function M.start(opts)
   local mode = Buf.get(opts)
   opts.update = nil
   if not mode then
-    Util.debug("no mode")
+    Util.debug('no mode')
     Util.trace()
     return false
   end
   local node = mode.tree:find(opts.keys or {}, { expand = true })
   if not node then
-    Util.debug("no node")
+    Util.debug('no node')
     Util.trace()
     return false
   end
@@ -307,17 +313,17 @@ function M.start(opts)
 
   if M.recursion > 50 then
     Util.error({
-      "Recursion detected.",
-      "Are you manually loading which-key in a keymap?",
-      "Use `opts.triggers` instead.",
-      "Please check the docs.",
+      'Recursion detected.',
+      'Are you manually loading which-key in a keymap?',
+      'Use `opts.triggers` instead.',
+      'Please check the docs.',
     })
-    Util.debug("recursion detected. Aborting")
+    Util.debug('recursion detected. Aborting')
     Util.trace()
     return false
   end
 
-  local View = require("which-key.view")
+  local View = require('which-key.view')
 
   M.state = {
     mode = mode,
@@ -328,7 +334,7 @@ function M.start(opts)
   }
 
   if not M.check(M.state) then
-    Util.debug("executed")
+    Util.debug('executed')
     Util.trace()
     return true
   end
@@ -356,7 +362,7 @@ function M.start(opts)
 
   if opts.loop and not exit then
     -- NOTE: flush pending keys to prevent a trigger loop
-    vim.api.nvim_feedkeys("", "x", false)
+    vim.api.nvim_feedkeys('', 'x', false)
     vim.schedule(function()
       M.start(opts)
     end)
@@ -381,12 +387,12 @@ function M.update()
     return
   end
   M.state.node = node
-  require("which-key.view").update({ schedule = false })
+  require('which-key.view').update({ schedule = false })
 end
 
 ---@param opts {delay?:number, mode:string, keys:string, plugin?:string, waited?: number}
 function M.delay(opts)
-  local delay = opts.delay or type(Config.delay) == "function" and Config.delay(opts) or Config.delay --[[@as number]]
+  local delay = opts.delay or type(Config.delay) == 'function' and Config.delay(opts) or Config.delay --[[@as number]]
   if opts.waited then
     delay = delay - opts.waited
   end
